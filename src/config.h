@@ -13,11 +13,9 @@ namespace config
         return (v && *v) ? std::string(v) : fallback;
     }
 
-    inline std::string dbConn()
+    inline std::string dbPath()
     {
-        return env("DB_CONN",
-                   "dbname=ipinventory user=ipinventory password=ipinventory "
-                   "host=localhost port=5432");
+        return env("DB_PATH", "./ip_inventory.db");
     }
 
     inline std::string staticDir()

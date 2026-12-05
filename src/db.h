@@ -1,7 +1,7 @@
 #pragma once
 
-#include <soci/soci.h>
-#include <soci/connection-pool.h>
+#include <sqlite3.h>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -34,14 +34,17 @@ private:
 using IpEntry = std::pair<std::string, std::string>; // (ip, ipType)
 
 // All IP arguments must already be validated and normalized (see ip_utils.h).
-// Every mutating method is ONE transaction, serialized by one advisory lock,
+// Every mutating method is ONE transaction (BEGIN IMMEDIATE) serialized by a mutex,
 // so a request is all-or-nothing and the cleaner can not race with it.
 class Db
 {
 public:
     Db();
+    ~Db();
 
-    // Adds IPs to the pool (already present IPs are left unchanged).
+    Db(const Db&) = delete;
+    Db& operator=(const Db&) = delete;
+
     void addIps(const std::vector<IpEntry>& ips);
 
     // type is "IPv4", "IPv6" or "Both". Idempotent: IPs the serviceId has
@@ -63,8 +66,10 @@ public:
     void releaseExpiredReservations();
 
 private:
-    // Each operation takes its own session from the pool,
-    // so request threads and the cleaner thread never share one.
-    soci::connection_pool pool;
+    sqlite3* db;
+    std::mutex mtx;
     int ttlSeconds;
+
+    void exec(const char* sql);
+    void initSchema();
 };
